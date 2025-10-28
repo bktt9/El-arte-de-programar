@@ -15,7 +15,7 @@ let ball = {
   y: 0,
   radius: 15,
   speed: 3,
-  color: "red",
+  color: "blue",
 };
 
 // 🧍 Control del jugador (la barra)
@@ -52,8 +52,11 @@ function update() {
   ) {
     score++;
     resetBall();
-    // Aumenta un poco la dificultad cada 5 puntos
-    if (score % 5 === 0) ball.speed += 0.5;
+    // Aumenta un poco la dificultad cada 3 puntos
+    if (score % 3 === 0) ball.speed += 0.4;
+    if (score % 5 === 0 && ball.radius > 5) {
+        ball.radius -= 2;
+      }
   }
 
   // 🚫 Si la bola cae fuera del canvas
@@ -61,6 +64,7 @@ function update() {
     alert(`💀 Game Over! Score: ${score}`);
     score = 0;
     ball.speed = 3;
+    ball.radius = 15;
     resetBall();
   }
 }
