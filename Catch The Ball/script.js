@@ -14,8 +14,19 @@ let ball = {
   x: Math.random() * 380 + 10, // Posición aleatoria inicial (evita los bordes)
   y: 0,
   radius: 15,
-  speed: 3,
-  color: "red",
+  vx: Math.random() * 4 - 2, // Velocidad horizontal aleatoria
+  vy: 3,
+  color: "blue",
+};
+
+// ⭐ Configuración de la estrella
+let star = {
+  active: false,
+  x: 0,
+  y: 0,
+  radius: 14,
+  speed: 6, // se ajusta al spawnear para ser más rápido que la bola
+  color: "gold",
 };
 
 // 🧍 Control del jugador (la barra)
@@ -28,6 +39,7 @@ let catcher = {
 };
 
 let score = 0;
+let ballsCaught = 0; // contador solo para las bolitas (para generar estrellas cada 5)
 let mouseX = canvas.width / 2;
 
 // 🖱 Evento: mover el mouse
@@ -36,31 +48,92 @@ canvas.addEventListener("mousemove", (e) => {
   mouseX = e.clientX - rect.left;
 });
 
+// Colisión círculo-rectángulo
+function circleRectCollision(cx, cy, r, rx, ry, rw, rh) {
+  const nearestX = Math.max(rx, Math.min(cx, rx + rw));
+  const nearestY = Math.max(ry, Math.min(cy, ry + rh));
+  const dx = cx - nearestX;
+  const dy = cy - nearestY;
+  return (dx * dx + dy * dy) < (r * r);
+}
+
 // ⚙️ Actualizar posición y lógica
 function update() {
-  // Mueve la bola
-  ball.y += ball.speed;
+  // Mueve la bola con vy/vx
+  ball.y += ball.vy;
+  ball.x += ball.vx;
+
+  // Rebote en paredes laterales
+  if (ball.x + ball.radius > canvas.width || ball.x - ball.radius < 0) {
+    ball.vx = -ball.vx;
+  }
+
+  // Rebote en el techo
+  if (ball.y - ball.radius <= 0) {
+    ball.y = ball.radius;
+    ball.vy = -ball.vy;
+  }
+
+  // ⭐ INICIO: LÓGICA DE LA ESTRELLA (AÑADIDO) ⭐
+  if (star.active) {
+    // 1. Mover la estrella hacia abajo
+    star.y += star.speed;
+
+    // 2. Comprobar colisión (Estrella vs Catcher)
+    if (circleRectCollision(star.x, star.y, star.radius, catcher.x, catcher.y, catcher.width, catcher.height)) {
+      score += 5; // ¡Bonus de 10 puntos!
+      star.active = false; // Desactivar al atraparla
+    }
+    // 3. Comprobar si se salió de la pantalla
+    else if (star.y - star.radius > canvas.height) {
+      star.active = false; // Desactivar si se pierde
+    }
+  }
+  // ⭐ FIN: LÓGICA DE LA ESTRELLA ⭐
+
 
   // Actualiza la posición del catcher
   catcher.x = mouseX - catcher.width / 2;
 
   // 🧮 Detección de colisión (bola vs catcher)
-  if (
-    ball.y + ball.radius >= catcher.y &&
-    ball.x >= catcher.x &&
-    ball.x <= catcher.x + catcher.width
-  ) {
+  if (ball.vy > 0 && circleRectCollision(ball.x, ball.y, ball.radius, catcher.x, catcher.y, catcher.width, catcher.height)) {
     score++;
-    resetBall();
-    // Aumenta un poco la dificultad cada 5 puntos
-    if (score % 5 === 0) ball.speed += 0.5;
+    ballsCaught++; // <-- AÑADIDO (para incrementar el contador)
+
+    // Rebotar: invertir vy y asegurarse que salga hacia arriba
+    ball.vy = -Math.abs(ball.vy);
+
+    // Aumentar ligeramente la velocidad para más dificultad
+    ball.vy *= 1.05;
+    ball.vx *= 1.02;
+    
+    // reposicionar justo encima para evitar engancharse
+    ball.y = catcher.y - ball.radius - 1;
+
+    // Aumenta un poco la dificultad cada 5 puntos (manteniendo signo)
+    if (score % 5 === 0) {
+      const sign = ball.vy < 0 ? -1 : 1;
+      ball.vy += sign * 0.5;
+      if (ball.radius > 5) {
+        ball.radius -= 1;
+      }
+    }
+    
+    // ⭐ AÑADIDO: Lógica para llamar a la estrella
+    // Si atrapamos 5 bolas Y no hay otra estrella activa
+    if (ballsCaught % 5 === 0 && !star.active) {
+        spawnStar();
+    }
   }
 
-  // 🚫 Si la bola cae fuera del canvas
-  if (ball.y > canvas.height) {
+  // 🚫 Si la bola cae fuera del canvas por abajo -> Game Over
+  if (ball.y - ball.radius > canvas.height) {
     alert(`💀 Game Over! Score: ${score}`);
     score = 0;
-    ball.speed = 3;
+    ballsCaught = 0;
+    // ball.speed = 3; // Esta propiedad no existe en 'ball'
+    ball.radius = 15;
+    star.active = false; // <-- AÑADIDO (para resetear la estrella)
     resetBall();
   }
 }
@@ -69,6 +142,42 @@ function update() {
 function resetBall() {
   ball.x = Math.random() * (canvas.width - ball.radius * 2) + ball.radius;
   ball.y = 0;
+  ball.vx = (Math.random() * 4) - 2;
+  ball.vy = 3;
+}
+
+// 🎯 Genera una estrella desde arriba (más rápida que la bola)
+function spawnStar() {
+  star.x = Math.random() * (canvas.width - star.radius * 2) + star.radius;
+  star.y = 0;
+  // <-- MODIFICADO (para usar ball.vy en lugar de ball.speed)
+  star.speed = Math.max(Math.abs(ball.vy) + 2, 5); 
+  star.active = true;
+}
+
+// Función para dibujar una estrella (polígono de 5 puntas)
+function drawStarShape(ctx, cx, cy, spikes, outerRadius, innerRadius, color) {
+  let rot = (Math.PI / 2) * 3;
+  let x = cx;
+  let y = cy;
+  let step = Math.PI / spikes;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - outerRadius);
+  for (let i = 0; i < spikes; i++) {
+    x = cx + Math.cos(rot) * outerRadius;
+    y = cy + Math.sin(rot) * outerRadius;
+    ctx.lineTo(x, y);
+    rot += step;
+
+    x = cx + Math.cos(rot) * innerRadius;
+    y = cy + Math.sin(rot) * innerRadius;
+    ctx.lineTo(x, y);
+    rot += step;
+  }
+  ctx.lineTo(cx, cy - outerRadius);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
 }
 
 // 🎨 Dibujar todo en pantalla
@@ -80,6 +189,19 @@ function draw() {
   ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
   ctx.fillStyle = ball.color;
   ctx.fill();
+
+  // Dibuja la estrella si está activa
+  if (star.active) {
+    drawStarShape(
+      ctx,
+      star.x,
+      star.y,
+      5,
+      star.radius,
+      star.radius * 0.5,
+      star.color
+    );
+  }
 
   // Dibuja el catcher
   ctx.fillStyle = catcher.color;
