@@ -13,15 +13,15 @@ canvas.height = 600;
 let ball = {
   x: Math.random() * 380 + 10, // Posición aleatoria inicial (evita los bordes)
   y: 0,
-  radius: 15,
-  speed: 3,
-  color: "red",
+  radius: 20,
+  speed: 5,
+  color: "purple",
 };
 
 // 🧍 Control del jugador (la barra)
 let catcher = {
-  width: 80,
-  height: 10,
+  width: 100,
+  height: 20,
   x: canvas.width / 2 - 40, // Centrado al inicio
   y: canvas.height - 40,
   color: "white",
